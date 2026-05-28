@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Suivi Véhicules</title>
+
+<!-- PWA / iOS Safari -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#4f6ef7">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Suivi Auto">
+<link rel="apple-touch-icon" href="icon-192.png">
+
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1c1f2e;
+    --surface2: #252840;
+    --accent: #4f6ef7;
+    --green: #22c55e;
+    --red: #ef4444;
+    --orange: #f59e0b;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --border: #2d3148;
+    --radius: 12px;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; overscroll-behavior: none; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100%;
+    padding-bottom: calc(40px + var(--safe-bottom));
+  }
+
+  .header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: calc(12px + var(--safe-top)) 16px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .header h1 { font-size: 17px; font-weight: 700; display: flex; align-items: center; gap: 8px; flex: 1; justify-content: center; }
+  .back-btn {
+    background: none;
+    border: none;
+    color: var(--accent);
+    padding: 6px 0;
+    cursor: pointer;
+    font-size: 15px;
+    font-weight: 600;
+    display: none;
+    align-items: center;
+    gap: 4px;
+    min-width: 70px;
+  }
+  .header-right { min-width: 70px; display: flex; justify-content: flex-end; }
+
+  .container { max-width: 640px; margin: 0 auto; padding: 20px 14px; }
+
+  .section-title {
+    font-size: 12px; font-weight: 700; color: var(--muted);
+    text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 12px;
+  }
+
+  .add-vehicle-form { display: flex; gap: 8px; margin-bottom: 24px; }
+  .add-vehicle-form input {
+    flex: 1; background: var(--surface); border: 1px solid var(--border);
+    color: var(--text); padding: 13px 14px; border-radius: var(--radius);
+    font-size: 15px; outline: none; transition: border-color 0.2s;
+    -webkit-appearance: none;
+  }
+  .add-vehicle-form input:focus { border-color: var(--accent); }
+  .add-vehicle-form input::placeholder { color: var(--muted); }
+  .btn-add {
+    background: var(--accent); color: #fff; border: none;
+    padding: 13px 18px; border-radius: var(--radius);
+    font-size: 22px; font-weight: 700; cursor: pointer;
+    -webkit-appearance: none;
+  }
+
+  .vehicle-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 14px 16px; margin-bottom: 10px;
+    display: flex; align-items: center; justify-content: space-between;
+    cursor: pointer; transition: border-color 0.2s;
+    -webkit-user-select: none; user-select: none;
+  }
+  .vehicle-card:active { background: var(--surface2); }
+  .car-info { display: flex; align-items: center; gap: 12px; }
+  .car-icon {
+    width: 42px; height: 42px; background: var(--surface2);
+    border-radius: 10px; display: flex; align-items: center;
+    justify-content: center; font-size: 22px;
+  }
+  .car-name { font-weight: 600; font-size: 15px; margin-bottom: 3px; }
+  .car-stats { font-size: 12px; color: var(--muted); }
+  .car-stats .c-done { color: var(--green); }
+  .car-stats .c-cost { color: var(--orange); font-weight: 600; }
+  .car-right { display: flex; align-items: center; gap: 2px; }
+  .car-arrow { color: var(--muted); font-size: 20px; padding-right: 2px; }
+  .delete-car {
+    background: none; border: none; color: var(--red);
+    font-size: 15px; cursor: pointer; padding: 8px;
+    border-radius: 6px; line-height: 1;
+  }
+
+  .empty-state { text-align: center; padding: 50px 20px; color: var(--muted); }
+  .empty-state .icon { font-size: 44px; margin-bottom: 10px; }
+  .empty-state p { font-size: 14px; line-height: 1.6; }
+
+  /* DETAIL */
+  #view-detail { display: none; }
+
+  .vehicle-header {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 16px; margin-bottom: 16px;
+  }
+  .vehicle-header h2 { font-size: 18px; font-weight: 700; margin-bottom: 10px; }
+  .stat-chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .stat-chip {
+    background: var(--surface2); border-radius: 8px; padding: 5px 12px;
+    font-size: 12px; font-weight: 700;
+  }
+  .chip-blue { color: var(--accent); }
+  .chip-green { color: var(--green); }
+  .chip-orange { color: var(--orange); }
+
+  /* VOICE */
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 16px; margin-bottom: 14px;
+  }
+  .card-title {
+    font-size: 12px; font-weight: 700; color: var(--muted);
+    text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 12px;
+  }
+  .voice-row { display: flex; gap: 10px; align-items: flex-start; }
+  .mic-btn {
+    width: 52px; height: 52px; border-radius: 50%; border: none;
+    background: var(--accent); color: #fff; font-size: 22px;
+    cursor: pointer; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.2s;
+    -webkit-appearance: none;
+  }
+  .mic-btn.recording {
+    background: var(--red);
+    animation: pulse 1.2s infinite;
+  }
+  @keyframes pulse {
+    0%,100% { box-shadow: 0 0 0 0 rgba(239,68,68,0.4); }
+    50% { box-shadow: 0 0 0 12px rgba(239,68,68,0); }
+  }
+  .transcript-box {
+    flex: 1; background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 10px; padding: 12px 14px; min-height: 52px;
+    font-size: 14px; color: var(--text); line-height: 1.5;
+    cursor: text; outline: none;
+  }
+  .transcript-box.ph { color: var(--muted); }
+  .voice-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .btn-sm {
+    padding: 9px 14px; border-radius: 8px; border: none;
+    font-size: 13px; font-weight: 600; cursor: pointer;
+    -webkit-appearance: none;
+  }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+
+  .manual-row { display: flex; gap: 8px; }
+  .manual-row input {
+    flex: 1; background: var(--surface2); border: 1px solid var(--border);
+    color: var(--text); padding: 11px 14px; border-radius: 8px;
+    font-size: 14px; outline: none; -webkit-appearance: none;
+  }
+  .manual-row input:focus { border-color: var(--accent); }
+  .manual-row input::placeholder { color: var(--muted); }
+
+  /* TASKS */
+  .tasks-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); overflow: hidden; margin-bottom: 14px;
+  }
+  .tasks-header {
+    padding: 12px 16px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .filter-tabs { display: flex; gap: 3px; }
+  .filter-tab {
+    padding: 4px 10px; border-radius: 6px; font-size: 12px;
+    font-weight: 600; cursor: pointer; border: none;
+    background: none; color: var(--muted);
+  }
+  .filter-tab.active { background: var(--accent); color: #fff; }
+
+  .task-item {
+    padding: 13px 16px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: flex-start; gap: 10px;
+  }
+  .task-item:last-child { border-bottom: none; }
+  .task-item.done-item { opacity: 0.55; }
+
+  .task-check {
+    width: 24px; height: 24px; border-radius: 7px;
+    border: 2px solid var(--border); background: none;
+    cursor: pointer; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; margin-top: 1px;
+    -webkit-appearance: none;
+  }
+  .task-check.checked { background: var(--green); border-color: var(--green); color: #fff; }
+
+  .task-body { flex: 1; min-width: 0; }
+  .task-label { font-size: 15px; line-height: 1.4; word-break: break-word; }
+  .task-label.crossed { text-decoration: line-through; color: var(--muted); }
+  .task-meta { margin-top: 5px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .cost-badge {
+    background: var(--surface2); border-radius: 6px;
+    padding: 3px 9px; font-size: 12px; font-weight: 700; color: var(--orange);
+  }
+  .btn-add-cost {
+    font-size: 11px; padding: 3px 8px; border-radius: 6px;
+    background: none; border: 1px solid var(--border);
+    color: var(--muted); cursor: pointer;
+  }
+  .cost-input-row {
+    display: flex; gap: 6px; margin-top: 8px; align-items: center; flex-wrap: wrap;
+  }
+  .cost-input-row input {
+    width: 130px; background: var(--surface2);
+    border: 1.5px solid var(--orange); color: var(--text);
+    padding: 7px 10px; border-radius: 7px;
+    font-size: 14px; font-weight: 600; outline: none;
+    -webkit-appearance: none;
+  }
+  .cost-input-row input::placeholder { color: var(--muted); font-weight: 400; }
+  .btn-confirm {
+    padding: 7px 12px; background: var(--orange); color: #fff;
+    border: none; border-radius: 7px; font-size: 13px;
+    font-weight: 600; cursor: pointer;
+  }
+  .btn-cancel-cost {
+    padding: 7px 10px; background: none; color: var(--muted);
+    border: 1px solid var(--border); border-radius: 7px;
+    font-size: 13px; cursor: pointer;
+  }
+
+  .task-delete {
+    background: none; border: none; color: var(--muted);
+    font-size: 14px; cursor: pointer; padding: 4px 6px; border-radius: 5px;
+  }
+
+  .no-tasks { padding: 36px 16px; text-align: center; color: var(--muted); font-size: 14px; }
+
+  .total-bar {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 16px 18px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .total-bar .lbl { font-size: 13px; color: var(--muted); }
+  .total-bar .amount { font-size: 24px; font-weight: 800; color: var(--orange); }
+
+  .toast {
+    position: fixed; bottom: calc(20px + var(--safe-bottom));
+    left: 50%; transform: translateX(-50%) translateY(80px);
+    background: var(--surface2); border: 1px solid var(--border);
+    color: var(--text); padding: 11px 18px; border-radius: 10px;
+    font-size: 14px; font-weight: 600; z-index: 999;
+    transition: transform 0.3s ease; white-space: nowrap;
+    max-width: 90vw; text-align: center;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+  .toast.ok { border-color: var(--green); color: var(--green); }
+
+  /* Safari speech not supported banner */
+  .safari-hint {
+    background: rgba(245,158,11,0.1); border: 1px solid rgba(245,158,11,0.3);
+    border-radius: 8px; padding: 10px 14px; font-size: 13px;
+    color: var(--orange); margin-bottom: 10px; display: none; line-height: 1.4;
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <button class="back-btn" id="back-btn" onclick="showHome()">‹ Retour</button>
+  <h1 id="header-title">🚗 Suivi Véhicules</h1>
+  <div class="header-right"></div>
+</div>
+
+<!-- HOME -->
+<div id="view-home" class="container">
+  <p class="section-title">Nouveau véhicule</p>
+  <div class="add-vehicle-form">
+    <input type="text" id="new-car-input" placeholder="Peugeot 308 – AB-123-CD" onkeydown="if(event.key==='Enter')addVehicle()">
+    <button class="btn-add" onclick="addVehicle()">+</button>
+  </div>
+  <p class="section-title">Mes véhicules</p>
+  <div id="vehicle-list"></div>
+</div>
+
+<!-- DETAIL -->
+<div id="view-detail" class="container">
+
+  <div class="vehicle-header">
+    <h2 id="detail-title"></h2>
+    <div class="stat-chips">
+      <span class="stat-chip chip-blue" id="s-total">0 tâches</span>
+      <span class="stat-chip chip-green" id="s-done">0 faites</span>
+      <span class="stat-chip chip-orange" id="s-cost">0 €</span>
+    </div>
+  </div>
+
+  <!-- VOICE -->
+  <div class="card">
+    <div class="card-title">🎙️ Dictée vocale</div>
+    <div class="safari-hint" id="safari-hint">
+      ⚠️ Sur Safari iOS, active la dictée vocale avec le clavier (micro sur le clavier) puis colle le texte ici, et appuie sur "Créer les tâches".
+    </div>
+    <div class="voice-row">
+      <button class="mic-btn" id="mic-btn" onclick="toggleRecording()">🎙️</button>
+      <div class="transcript-box ph" id="transcript-box" contenteditable="true"
+           onfocus="clearPH()" onblur="restorePH()">
+        Parle ou écris ici les travaux à faire...
+      </div>
+    </div>
+    <div class="voice-actions">
+      <button class="btn-sm btn-primary" onclick="parseTranscript()">✅ Créer les tâches</button>
+      <button class="btn-sm btn-secondary" onclick="clearTranscript()">🗑️ Effacer</button>
+    </div>
+  </div>
+
+  <!-- MANUAL -->
+  <div class="card">
+    <div class="card-title">✏️ Tâche manuelle</div>
+    <div class="manual-row">
+      <input type="text" id="manual-input" placeholder="Ex : Changer plaquettes de frein" onkeydown="if(event.key==='Enter')addManualTask()">
+      <button class="btn-sm btn-primary" onclick="addManualTask()">+</button>
+    </div>
+  </div>
+
+  <!-- TASKS -->
+  <div class="tasks-card">
+    <div class="tasks-header">
+      <span class="card-title" style="margin-bottom:0">📋 Tâches</span>
+      <div class="filter-tabs">
+        <button class="filter-tab active" onclick="setFilter('all',this)">Tout</button>
+        <button class="filter-tab" onclick="setFilter('todo',this)">À faire</button>
+        <button class="filter-tab" onclick="setFilter('done',this)">Fait</button>
+      </div>
+    </div>
+    <div id="task-list"></div>
+  </div>
+
+  <div class="total-bar">
+    <div class="lbl">💶 Total investi</div>
+    <div class="amount" id="total-display">0 €</div>
+  </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── STATE ──────────────────────────────────────────────────────────────────
+let state = { vehicles: [] };
+let curId = null;
+let curFilter = 'all';
+let recognition = null;
+let isRecording = false;
+
+const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+const hasSpeech = !!SpeechRec;
+
+function load() {
+  try { const s = localStorage.getItem('sv3'); if(s) state = JSON.parse(s); } catch(e){}
+}
+function save() { localStorage.setItem('sv3', JSON.stringify(state)); }
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2,5); }
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+// ── VEHICLES ────────────────────────────────────────────────────────────────
+function addVehicle() {
+  const inp = document.getElementById('new-car-input');
+  const name = inp.value.trim();
+  if (!name) return;
+  state.vehicles.push({ id: uid(), name, tasks: [], created: Date.now() });
+  save(); inp.value = '';
+  renderHome(); toast('Véhicule ajouté ✓', true);
+}
+
+function delVehicle(id, e) {
+  e.stopPropagation();
+  if (!confirm('Supprimer ce véhicule ?')) return;
+  state.vehicles = state.vehicles.filter(v => v.id !== id);
+  save(); renderHome();
+}
+
+function getV(id) { return state.vehicles.find(v => v.id === id); }
+
+function totalCost(v) {
+  return v.tasks.reduce((s,t) => s + (t.done && t.cost ? +t.cost : 0), 0);
+}
+
+function fmtCost(n) {
+  if (n === 0) return '0 €';
+  return n.toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + ' €';
+}
+
+// ── RENDER HOME ─────────────────────────────────────────────────────────────
+function renderHome() {
+  const el = document.getElementById('vehicle-list');
+  if (!state.vehicles.length) {
+    el.innerHTML = '<div class="empty-state"><div class="icon">🚗</div><p>Aucun véhicule.<br>Ajoute ton premier véhicule ci-dessus.</p></div>';
+    return;
+  }
+  el.innerHTML = state.vehicles.map(v => {
+    const done = v.tasks.filter(t=>t.done).length;
+    const todo = v.tasks.length - done;
+    const cost = totalCost(v);
+    return `<div class="vehicle-card" onclick="showDetail('${v.id}')">
+      <div class="car-info">
+        <div class="car-icon">🚗</div>
+        <div>
+          <div class="car-name">${esc(v.name)}</div>
+          <div class="car-stats">
+            <span class="c-done">${done} faite${done>1?'s':''}</span> · ${todo} à faire · <span class="c-cost">${fmtCost(cost)}</span>
+          </div>
+        </div>
+      </div>
+      <div class="car-right">
+        <span class="car-arrow">›</span>
+        <button class="delete-car" onclick="delVehicle('${v.id}',event)">🗑️</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ── NAV ─────────────────────────────────────────────────────────────────────
+function showDetail(id) {
+  curId = id; curFilter = 'all';
+  document.getElementById('view-home').style.display = 'none';
+  document.getElementById('view-detail').style.display = 'block';
+  document.getElementById('back-btn').style.display = 'flex';
+  const v = getV(id);
+  document.getElementById('detail-title').textContent = v.name;
+  document.getElementById('header-title').innerHTML = '🚗 ' + esc(v.name);
+
+  // Show hint if speech not available
+  document.getElementById('safari-hint').style.display = hasSpeech ? 'none' : 'block';
+  if (!hasSpeech) {
+    document.getElementById('mic-btn').style.opacity = '0.4';
+    document.getElementById('mic-btn').disabled = true;
+  }
+
+  clearTranscript(); resetFilterBtns(); renderDetail();
+}
+
+function showHome() {
+  curId = null; stopRecording();
+  document.getElementById('view-home').style.display = 'block';
+  document.getElementById('view-detail').style.display = 'none';
+  document.getElementById('back-btn').style.display = 'none';
+  document.getElementById('header-title').innerHTML = '🚗 Suivi Véhicules';
+  renderHome();
+}
+
+// ── RENDER DETAIL ──────────────────────────────────────────────────────────
+function renderDetail() {
+  const v = getV(curId); if (!v) return;
+  const done = v.tasks.filter(t=>t.done).length;
+  const cost = totalCost(v);
+  document.getElementById('s-total').textContent = v.tasks.length + ' tâche' + (v.tasks.length>1?'s':'');
+  document.getElementById('s-done').textContent = done + ' faite' + (done>1?'s':'');
+  document.getElementById('s-cost').textContent = fmtCost(cost);
+  document.getElementById('total-display').textContent = fmtCost(cost);
+
+  let list = v.tasks;
+  if (curFilter === 'todo') list = list.filter(t=>!t.done);
+  if (curFilter === 'done') list = list.filter(t=>t.done);
+
+  const el = document.getElementById('task-list');
+  if (!v.tasks.length) { el.innerHTML = '<div class="no-tasks">Aucune tâche — dicte ou saisis les travaux.</div>'; return; }
+  if (!list.length) { el.innerHTML = '<div class="no-tasks">Aucune tâche dans cette catégorie.</div>'; return; }
+
+  el.innerHTML = list.map(t => `
+    <div class="task-item ${t.done?'done-item':''}" id="ti-${t.id}">
+      <button class="task-check ${t.done?'checked':''}" onclick="toggleTask('${t.id}')">${t.done?'✓':''}</button>
+      <div class="task-body">
+        <div class="task-label ${t.done?'crossed':''}">${esc(t.label)}</div>
+        <div class="task-meta">
+          ${t.done && t.cost ? `<span class="cost-badge">💶 ${fmtCost(+t.cost)}</span>` : ''}
+          ${t.done && !t.cost ? `<button class="btn-add-cost" onclick="promptCost('${t.id}')">+ Coût</button>` : ''}
+        </div>
+        <div id="cr-${t.id}" style="display:none" class="cost-input-row">
+          <input type="number" min="0" step="0.01" id="ci-${t.id}" placeholder="Montant €" inputmode="decimal">
+          <button class="btn-confirm" onclick="saveCost('${t.id}')">OK</button>
+          <button class="btn-cancel-cost" onclick="document.getElementById('cr-${t.id}').style.display='none'">✕</button>
+        </div>
+      </div>
+      <button class="task-delete" onclick="delTask('${t.id}')">✕</button>
+    </div>
+  `).join('');
+}
+
+// ── TASKS ───────────────────────────────────────────────────────────────────
+function addManualTask() {
+  const inp = document.getElementById('manual-input');
+  const lbl = inp.value.trim(); if (!lbl) return;
+  getV(curId).tasks.push({ id: uid(), label: lbl, done: false, cost: null });
+  save(); inp.value = ''; renderDetail(); toast('Tâche ajoutée ✓', true);
+}
+
+function toggleTask(tid) {
+  const v = getV(curId);
+  const t = v.tasks.find(t=>t.id===tid); if (!t) return;
+  if (!t.done) {
+    t.done = true; save(); renderDetail();
+    toast('Tâche faite ✓', true);
+    setTimeout(() => promptCost(tid), 200);
+  } else {
+    t.done = false; t.cost = null; save(); renderDetail();
+  }
+}
+
+function promptCost(tid) {
+  const row = document.getElementById('cr-'+tid);
+  if (row) { row.style.display = 'flex'; const inp = document.getElementById('ci-'+tid); if(inp){inp.focus();inp.select();} }
+}
+
+function saveCost(tid) {
+  const inp = document.getElementById('ci-'+tid);
+  const val = Math.abs(parseFloat(inp ? inp.value : 0)) || 0;
+  const t = getV(curId).tasks.find(t=>t.id===tid);
+  if (t) { t.cost = val > 0 ? val : null; save(); }
+  renderDetail();
+  if (val > 0) toast(fmtCost(val) + ' enregistré', true);
+}
+
+function delTask(tid) {
+  const v = getV(curId);
+  v.tasks = v.tasks.filter(t=>t.id!==tid);
+  save(); renderDetail();
+}
+
+function setFilter(f, btn) {
+  curFilter = f;
+  document.querySelectorAll('.filter-tab').forEach(b=>b.classList.remove('active'));
+  if(btn) btn.classList.add('active');
+  renderDetail();
+}
+
+function resetFilterBtns() {
+  curFilter = 'all';
+  const tabs = document.querySelectorAll('.filter-tab');
+  tabs.forEach((b,i) => b.classList.toggle('active', i===0));
+}
+
+// ── VOICE ────────────────────────────────────────────────────────────────────
+function toggleRecording() {
+  if (!hasSpeech) { toast('Dictée non disponible sur ce navigateur'); return; }
+  isRecording ? stopRecording() : startRecording();
+}
+
+function startRecording() {
+  const r = new SpeechRec();
+  r.lang = 'fr-FR';
+  r.continuous = true;
+  r.interimResults = true;
+
+  const box = document.getElementById('transcript-box');
+  const btn = document.getElementById('mic-btn');
+  clearPH();
+
+  let finalText = box.textContent.trim() === '' ? '' : box.textContent;
+
+  r.onresult = (e) => {
+    let interim = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      if (e.results[i].isFinal) finalText += e.results[i][0].transcript + ' ';
+      else interim = e.results[i][0].transcript;
+    }
+    box.textContent = finalText + interim;
+  };
+
+  r.onerror = (e) => {
+    if (e.error === 'not-allowed') toast('Autorise l\'accès au micro dans les réglages');
+    else if (e.error !== 'aborted') toast('Erreur : ' + e.error);
+    stopRecording();
+  };
+
+  // Safari stops continuously — restart automatically
+  r.onend = () => { if (isRecording) { try { r.start(); } catch(e){} } };
+
+  try { r.start(); } catch(e) { toast('Impossible de démarrer le micro'); return; }
+
+  recognition = r;
+  isRecording = true;
+  btn.classList.add('recording');
+  btn.textContent = '⏹️';
+}
+
+function stopRecording() {
+  if (recognition) { try { recognition.stop(); } catch(e){} recognition = null; }
+  isRecording = false;
+  const btn = document.getElementById('mic-btn');
+  if (btn) { btn.classList.remove('recording'); btn.textContent = '🎙️'; }
+}
+
+function parseTranscript() {
+  const box = document.getElementById('transcript-box');
+  let text = box.textContent.trim();
+  if (!text || box.classList.contains('ph') || text.includes('Parle ou écris')) {
+    toast('Rien à analyser'); return;
+  }
+  const raw = text
+    .split(/[,;.\n\r]+|(?:\b(?:et|puis|ensuite|aussi|il faut|je dois|faut|faire)\b)/gi)
+    .map(s => s.replace(/^\s*([-–—•*]\s*)?/, '').trim())
+    .filter(s => s.length > 2);
+  if (!raw.length) { toast('Impossible de détecter des tâches'); return; }
+  const v = getV(curId);
+  raw.forEach(lbl => {
+    lbl = lbl.charAt(0).toUpperCase() + lbl.slice(1);
+    v.tasks.push({ id: uid(), label: lbl, done: false, cost: null });
+  });
+  save(); clearTranscript(); renderDetail();
+  toast(raw.length + ' tâche' + (raw.length>1?'s':'') + ' créée' + (raw.length>1?'s':'') + ' ✓', true);
+}
+
+function clearTranscript() {
+  stopRecording();
+  const box = document.getElementById('transcript-box');
+  box.textContent = 'Parle ou écris ici les travaux à faire...';
+  box.classList.add('ph');
+}
+
+function clearPH() {
+  const box = document.getElementById('transcript-box');
+  if (box.classList.contains('ph')) { box.textContent = ''; box.classList.remove('ph'); }
+}
+
+function restorePH() {
+  const box = document.getElementById('transcript-box');
+  if (!box.textContent.trim()) {
+    box.textContent = 'Parle ou écris ici les travaux à faire...';
+    box.classList.add('ph');
+  }
+}
+
+// ── TOAST ────────────────────────────────────────────────────────────────────
+let toastTimer;
+function toast(msg, ok) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'toast' + (ok ? ' ok' : '') + ' show';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+}
+
+// ── SERVICE WORKER ──────────────────────────────────────────────────────────
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').catch(() => {});
+}
+
+// ── INIT ─────────────────────────────────────────────────────────────────────
+load();
+renderHome();
+</script>
+</body>
+</html>
